@@ -204,6 +204,145 @@ export function farmSteps(p: Protocol): string[] {
   ];
 }
 
+/** The core farming action, in the depth the top of the board earns. */
+function deepCoreAction(category: string | null): string {
+  switch (category) {
+    case 'Risk Curators':
+      return 'allocate into one of its curated lending vaults: pick a vault whose underlying markets you can name (the market list is public), deposit a core stablecoin or ETH position, and hold it through at least two curator rebalances, so your history spans different market conditions';
+    case 'Onchain Capital Allocator':
+      return 'deposit into its flagship allocation vault and hold the share token: allocators move capital between venues, so a deposit that survives several reallocations reads as committed capital, not a drive-by';
+    case 'CDP':
+      return 'open a vault: post collateral, mint a modest amount of its stablecoin against it, and hold or use the minted coins rather than repaying within days — an open, healthy vault across months is the usage being counted';
+    case 'CDP Manager':
+      return 'open a managed position through its automation, with a collateral target set well inside the safe band, and let its keepers adjust the vault as markets move: a long-lived, actively managed position is exactly the usage this product exists for';
+    case 'Basis Trading':
+      return 'fund the basis position it runs — deposit the stablecoin or spot leg it accepts and let the hedge leg work: basis books reward capital that stays through funding-rate swings, so commit for a full quarter, not a week';
+    case 'Dexs':
+      return 'trade through its pools on a rhythm and, where it offers liquidity provision, add a small two-sided position in its deepest pair and leave it in place for weeks: volume plus duration is what separates a user from a passer-by';
+    case 'RWA':
+      return 'complete its onboarding once, then take one tokenised position — treasury, credit or real-estate backed, whichever it lists — and hold it past at least one distribution or reporting cycle';
+    case 'Prediction Market':
+      return 'trade small positions on markets you actually follow, spread across several events rather than concentrated in one: a season of modest, varied predictions reads as a user; one maximum-size bet reads as a gamble';
+    case 'Cross Chain Bridge':
+      return 'move a small amount over each route it serves and back again a week later, in both directions: bridge usage is counted per route and per direction, and round trips show real intent';
+    case 'Collateral Markets':
+      return 'post collateral into one of its markets and keep it posted through a full epoch: collateral that stays put is the product itself, so avoid deposit-and-withdraw churn';
+    case 'Lending':
+      return 'supply a core asset, then open a small borrow against it at a conservative ratio and keep both legs in place: a wallet that lends and borrows across a season is worth more to a points system than either side alone';
+    default:
+      return 'use its flagship product the way a genuine user would — small, regular, and varied across its features rather than one repeated click — and keep every position open long enough for a snapshot to see it';
+  }
+}
+
+/** The risk that actually ends campaigns in this category, stated plainly. */
+function riskNote(category: string | null): string {
+  switch (category) {
+    case 'Lending':
+      return 'keep the health factor above 2.0 at all times: one volatile week can liquidate a tight borrow, and a liquidated wallet has spent its fees for nothing';
+    case 'CDP':
+    case 'CDP Manager':
+      return 'keep the collateral ratio at least half again the liquidation threshold and re-check it after any sharp market move: a liquidated vault ends the plan, and the history, with it';
+    case 'Basis Trading':
+      return 'basis is not free yield: funding can stay negative for weeks, so only commit capital you can leave in through a bad month';
+    case 'Dexs':
+      return 'liquidity positions carry impermanent loss: favour the deepest, most correlated pair on offer over the highest advertised APR';
+    case 'RWA':
+      return 'real-world positions can carry lock-ups and redemption windows: read the exit terms before depositing, and never farm with money you may need back on a fixed date';
+    case 'Prediction Market':
+      return 'every position can settle at zero: treat each stake as spent when you place it, and let the record, not the profit, be the point';
+    case 'Cross Chain Bridge':
+      return 'bridges are among the most-hacked contracts in DeFi: test every new route with the smallest amount it accepts before sending a full position';
+    case 'Collateral Markets':
+      return 'posted collateral can be slashed or locked by the networks it secures: read what your collateral is guaranteeing before you post it';
+    case 'Risk Curators':
+    case 'Onchain Capital Allocator':
+    case 'Yield':
+      return 'a curator can rebalance your vault into markets you did not choose: re-read the vault market list monthly, and leave any vault whose markets you no longer recognise';
+    default:
+      return 'smart contracts are the risk: start at the small end of every range here, and scale only after a position has survived a full month untouched';
+  }
+}
+
+/** Gas reality differs by home chain: a first session on Ethereum mainnet is not a $2 affair. */
+function feeNote(chain: string): string {
+  switch (chain) {
+    case 'Ethereum':
+      return 'Ethereum mainnet gas makes the first session the expensive one: budget $10-$40 in ETH for approvals and the deposit, and batch every approval into that single session';
+    case 'Tron':
+      return 'Tron fees run through TRX and energy: keep a small TRX balance topped up — a few dollars covers a season of approvals and deposits';
+    case 'Solana':
+      return 'Solana fees are cents per transaction: keep a small SOL balance for rent and fees, and the whole season costs under a dollar in network fees';
+    case 'Bittensor':
+      return 'Bittensor is its own chain: you need TAO in the same wallet for fees, and moving funds in or out is slower than on an EVM chain, so fund it once, generously';
+    default:
+      return `${chain} is a low-fee chain: budget under $5 for the approvals and the first deposit, and keep a little of its gas token in the wallet for the season`;
+  }
+}
+
+function gasToken(chain: string): string {
+  switch (chain) {
+    case 'Ethereum': return 'ETH';
+    case 'Tron': return 'TRX';
+    case 'Solana': return 'SOL';
+    case 'Bittensor': return 'TAO';
+    default: return 'its gas token';
+  }
+}
+
+function usd(n: number): string {
+  return '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/**
+ * The deep plan the top of the board gets: six steps instead of five, built from the
+ * protocol's own snapshot row — every chain it runs on by name, its momentum that week,
+ * its age, a season budget worked out from its size band, a records step, the category's
+ * real risk, and claim-day readiness. Same rules as the standard plan: no hardcoded
+ * protocol names, no network, no clock beyond the snapshot's as_of.
+ */
+export function deepFarmSteps(p: Protocol, asOf: string): string[] {
+  const chain = p.chains.length > 0 ? p.chains[0]! : 'its main chain';
+  const size = sizeBand(p.tvl_usd);
+  const sessionNum = p.tvl_usd >= 500_000_000 ? 200 : p.tvl_usd >= 100_000_000 ? 100 : p.tvl_usd >= 25_000_000 ? 50 : 25;
+  const seasonActivity = usd(sessionNum * 30);
+  // A season is ~3 months of the size band's monthly fee range.
+  const feeBand = p.tvl_usd >= 500_000_000 ? [75, 180] : p.tvl_usd >= 100_000_000 ? [45, 120] : p.tvl_usd >= 25_000_000 ? [30, 75] : [15, 45];
+  const seasonFees = `${usd(feeBand[0]!)}-${usd(feeBand[1]!)}`;
+
+  const momentum =
+    p.change_7d === null
+      ? 'The snapshot reports no 7-day TVL change for it, so size in evenly and let the cadence, not a signal, set the pace'
+      : p.change_7d > 3
+        ? `Its TVL grew ${p.change_7d.toFixed(1)}% in the snapshot week: momentum helps, but enter in tranches rather than chasing one hot week`
+        : p.change_7d < -3
+          ? `Its TVL fell ${Math.abs(p.change_7d).toFixed(1)}% in the snapshot week: start at the small end of the range and add only if it stabilises`
+          : `Its TVL was roughly flat in the snapshot week (${p.change_7d >= 0 ? '+' : ''}${p.change_7d.toFixed(1)}%): no signal either way, so the standard cadence applies`;
+
+  const ageDays = p.listed_at === null ? 0 : daysBetween(p.listed_at, asOf);
+  const ageText = ageDays >= 730 ? `about ${Math.floor(ageDays / 365)} years` : ageDays >= 60 ? `about ${Math.round(ageDays / 30)} months` : 'only a few weeks';
+  const ageSentence =
+    p.listed_at === null
+      ? `DefiLlama reports no listing date for ${p.name}, so treat its history as unproven and weight the recent weeks more.`
+      : `${p.name} has run since ${p.listed_at} with no token — ${ageText} — so the pattern being rewarded is patience, not speed.`;
+
+  const widen =
+    p.chains.length >= 3
+      ? `In week three, extend to ${p.chains[1]!} and ${p.chains[2]!}: repeat the same core loop there at half size. ${p.name} runs on ${p.chains.length} chains in this snapshot, and wallets active on several of them are far rarer than single-chain ones; budget $5-$15 per bridge hop and keep every hop in the same wallet.`
+      : p.chains.length === 2
+        ? `In week three, repeat the same core loop on ${p.chains[1]!}, its second chain, at half size: cross-chain users are rarer than single-chain ones, and the extra bridging costs about $5-$15 in fees, all in the same wallet.`
+        : `${p.name} runs only on ${chain} in this snapshot, so widen inside it instead: add a second product line — a second vault, market or pair — at half size in week three, and a second asset by week six, so the history reads as a portfolio, not one repeated click. Setup takes about 30 minutes.`;
+
+  return [
+    `Open ${p.name} on ${chain} — its home chain in this snapshot — and connect the one wallet you will use for the whole campaign. ${feeNote(chain)}. Make the first position ${size.first} in that same session, and save the transaction hash and a screenshot of the position: your records start on day one.`,
+    `${deepCoreAction(p.category).charAt(0).toUpperCase()}${deepCoreAction(p.category).slice(1)}. Run it on a fixed rhythm — two or three sessions a week of about ${size.session} each — across a full season that is roughly ${seasonActivity} of activity and ${seasonFees} in fees and slippage. ${momentum}.`,
+    widen,
+    `Keep a one-page log — a spreadsheet is enough — with the date, chain, action, amount and transaction hash of every session, plus your points or share balance each Sunday; ten minutes a week. If ${p.name} runs seasons or takes a snapshot, that log is how you prove your early weeks afterwards; without it you are trusting the protocol's own dashboard to remember you.`,
+    `Hold the cadence for at least 12 weeks. ${ageSentence} One honest wallet with a season of real use outweighs five fresh wallets, which snapshots are built to flag. The risk, plainly: ${riskNote(p.category)}.`,
+    `From week one, follow ${p.name}'s official channels and check them weekly for points, season-end or snapshot news, and keep a little ${gasToken(chain)} in the wallet so a claim never waits on a top-up. If a token or claim is announced, act from this same wallet inside the first days of the window, and reach the claim only through the official announcement — the first hours of any launch attract fake claim pages.`,
+  ];
+}
+
+const DEEP_PLAN_ROWS = 20;
 const BOARD_SIZE = 240;
 
 /** Categories that are never a launch of their own: wrappers and venues of other tokens. */
@@ -257,7 +396,7 @@ export function buildRadar(snapshot: Snapshot): { board: Row[]; radar: Radar } {
     name: s.p.name,
     rank: i + 1,
     implied_value_usd: s.parts.value,
-    farm_steps: farmSteps(s.p),
+    farm_steps: i < DEEP_PLAN_ROWS ? deepFarmSteps(s.p, snapshot.as_of) : farmSteps(s.p),
     category: s.p.category,
     chains: s.p.chains,
     tvl_usd: s.p.tvl_usd,
