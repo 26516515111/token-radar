@@ -21,6 +21,7 @@
     <span class="formula">implied value = TVL &times; category multiple &times; momentum &times; maturity</span>
     <span class="model-note">The category multiple is the median market-cap/TVL that the market pays for protocols in the same line of business whose token already trades, taken from this snapshot. Momentum adjusts for 7-day TVL growth, maturity for the years a protocol has run with no token. Open any row to see its full multiplication. Wrapped, staked and bridged products of tokens that already trade (WBTC and its kin) are screened out: they are not launches waiting to happen.</span>
   </div>
+  <section class="spotlight" id="spotlight" aria-label="Top of the board"></section>
 </header>
 <main>
   <section class="controls">
@@ -53,10 +54,16 @@
       <span id="d-badge"></span>
     </div>
     <p id="d-meta" class="meta"></p>
+    <div class="d-stats" id="d-stats"></div>
     <div class="breakdown" id="d-breakdown"></div>
     <h3>How to farm it</h3>
     <ol id="d-steps" class="steps"></ol>
   </aside>
+  <section class="multiples">
+    <h2>What the market pays for a dollar of TVL</h2>
+    <p class="multiples-note">Each category's multiple is the median market-cap / TVL of its protocols whose token already trades in this snapshot — the radar's only external yardstick, and the snapshot's own. Categories with fewer than three traded peers fall back to the global median, marked below. The board's rows inherit their category's multiple, so this table is the whole pricing engine at a glance.</p>
+    <div id="mult-table"></div>
+  </section>
 </main>
 <footer>
   <p>Built from a sealed DefiLlama snapshot: the figures are the snapshot's own and do not update. A protocol here <em>records</em> no token in that snapshot — that is not proof it has none, and an implied value is this radar's model, not a prediction that a token will launch or a promise of what it would trade at. Farm plans are starting points, not financial advice; amounts are illustrative and network fees move.</p>
